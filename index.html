@@ -198,7 +198,7 @@ const NS='http://www.w3.org/2000/svg';
 const CFG=window.MIDIA_CONFIG||{};
 const CLIENT_ID=(CFG.clientId||'').trim();
 const DEMO=!/\.apps\.googleusercontent\.com$/.test(CLIENT_ID);
-const SCOPES='https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata';
+const SCOPES='email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata';
 const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
 
 // ---------- guardado local
@@ -216,16 +216,24 @@ function readHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   if(p.get('access_token')&&p.get('state')===sessionStorage.getItem('midia-state')){
     ls.set('token',{t:p.get('access_token'),exp:Date.now()+(Number(p.get('expires_in'))||3600)*1000});
-    sessionStorage.removeItem('midia-silent');
-    ls.set('known',true);
-  }else if(p.get('error')){sessionStorage.setItem('midia-need','1')}
+    ls.del('silentAt');ls.set('known',true);
+    if(!ls.get('email'))rememberEmail();
+  }else if(p.get('error')){ls.set('needAt',Date.now())}
   history.replaceState(null,'',location.pathname+location.search);
 }
 function token(){const t=ls.get('token');return t&&t.exp-60000>Date.now()?t.t:null}
+// guarda el mail de la cuenta: así Google sabe cuál usar y no te pregunta de nuevo (clave si tenés varias cuentas)
+async function rememberEmail(){
+  try{const r=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token()}});
+    if(r.ok){const u=await r.json();if(u.email)ls.set('email',u.email)}}catch(e){}
+}
 function login(interactive){
   const st=Math.random().toString(36).slice(2);sessionStorage.setItem('midia-state',st);
-  const q=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:REDIRECT,response_type:'token',scope:SCOPES,
-    include_granted_scopes:'true',state:st,prompt:interactive?'consent':'none'});
+  const o={client_id:CLIENT_ID,redirect_uri:REDIRECT,response_type:'token',scope:SCOPES,include_granted_scopes:'true',state:st};
+  const em=ls.get('email');if(em)o.login_hint=em;
+  // primera vez: pide permisos; después: solo elige la cuenta si hace falta; en silencio: sin preguntar nada
+  if(!interactive)o.prompt='none';else if(!ls.get('known'))o.prompt='consent';else if(!em)o.prompt='select_account';
+  const q=new URLSearchParams(o);
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+q);
 }
 function needLogin(msg){
@@ -297,8 +305,9 @@ async function loadEvents(){
 }
 function ensureAuth(){
   if(DEMO)return;
-  if(!sessionStorage.getItem('midia-silent')&&!sessionStorage.getItem('midia-need')&&navigator.onLine){
-    sessionStorage.setItem('midia-silent','1');login(false);return}
+  // reintenta en silencio (sin que toques nada) como mucho una vez cada 2 minutos
+  const now=Date.now(),last=ls.get('silentAt')||0,need=ls.get('needAt')||0;
+  if(navigator.onLine&&now-last>120000&&now-need>120000){ls.set('silentAt',now);login(false);return}
   needLogin(ls.get('known')?'Tu sesión de Google venció. Tocá para volver a conectarte.':'Conectá tu Google para ver tu Calendar.');
 }
 function demoEvents(date){return[
@@ -441,13 +450,16 @@ $('prev').onclick=()=>go(addDays(day,-1));
 $('next').onclick=()=>go(addDays(day,1));
 $('goToday').onclick=()=>{const t=new Date();t.setHours(0,0,0,0);go(t)};
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
-$('connect').onclick=()=>{sessionStorage.removeItem('midia-need');login(true)};
-$('logout').onclick=()=>{ls.del('token');ls.del('fileId');fileId=null;$('logout').hidden=true;needLogin('Sesión cerrada.')};
+$('connect').onclick=()=>{ls.del('needAt');login(true)};
+$('logout').onclick=()=>{ls.del('token');ls.del('email');ls.del('known');ls.del('fileId');fileId=null;$('logout').hidden=true;needLogin('Sesión cerrada.')};
 let deferred=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('install').hidden=false});
 $('install').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('install').hidden=true};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){sky();tick();
-  const t=new Date();t.setHours(0,0,0,0);if(ymd(day)!==ymd(t)&&$('goToday').hidden)go(t);else if(!DEMO&&token()){loadEvents();pull()}}});
+  const t=new Date();t.setHours(0,0,0,0);if(ymd(day)!==ymd(t)&&$('goToday').hidden)go(t);else if(!DEMO&&token()){loadEvents();pull()}else if(!DEMO&&ls.get('known'))ensureAuth()}});
+// renueva la sesión antes de que venza mientras la app está abierta
+setInterval(()=>{if(DEMO||document.visibilityState!=='visible')return;const t=ls.get('token');
+  if(t&&t.exp-Date.now()<5*60000&&ls.get('known'))ensureAuth()},60000);
 setInterval(()=>{sky();if(ymd(day)===ymd(new Date()))render()},5*60*1000);
 setInterval(tick,15000);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -455,7 +467,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 readHash();
 sky();header();stats();tick();
 $('demo').hidden=!DEMO;
-if(!DEMO&&token()){$('logout').hidden=false;pull()}
+if(!DEMO&&token()){$('logout').hidden=false;pull();if(!ls.get('email'))rememberEmail()}
 loadEvents();
 }
 </script>
