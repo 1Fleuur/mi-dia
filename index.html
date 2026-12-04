@@ -88,8 +88,16 @@ box-shadow:0 10px 30px -14px #2b1f4555;transition:opacity .5s,transform .25s cub
 .tick{width:42px;height:42px;border-radius:50%;border:1.5px solid var(--edge);display:grid;place-items:center;justify-self:end;position:relative;background:#ffffff26}
 .tick svg{width:20px;height:20px;stroke:#fff;stroke-width:3;fill:none;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .45s .1s}
 .run{--c:var(--run)}.cf{--c:var(--cf)}.fx{--c:var(--fx)}
-.has-desc .card{grid-template-columns:minmax(0,1fr) 44px 46px}
-.info{position:absolute;right:68px;top:11px;width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:#ffffff33;cursor:pointer;display:grid;place-items:center;z-index:1;transition:transform .25s,background .25s}
+.card{grid-template-columns:minmax(0,1fr) 40px 46px}
+.has-desc .card{grid-template-columns:minmax(0,1fr) 44px 40px 46px}
+.nobtn{position:absolute;right:68px;top:13px;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--edge);background:#ffffff1f;cursor:pointer;z-index:1;
+font-size:16px;font-weight:700;color:var(--soft);display:grid;place-items:center;transition:background .25s,color .25s}
+.task .nobtn{display:none}.task .card{grid-template-columns:minmax(0,1fr) 46px}.task.has-desc .card{grid-template-columns:minmax(0,1fr) 44px 46px}.task .info{right:68px}
+.skip .card{opacity:.5;filter:grayscale(.6)}
+.skip .ttl{text-decoration:line-through;text-decoration-style:wavy;text-decoration-thickness:1px}
+.skip .nobtn{background:var(--soft);color:var(--g2);border-color:transparent}
+.skip .pip{background:transparent;box-shadow:0 0 0 2px var(--soft) inset,0 0 0 4px var(--glass)}
+.info{position:absolute;right:118px;top:11px;width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);background:#ffffff33;cursor:pointer;display:grid;place-items:center;z-index:1;transition:transform .25s,background .25s}
 .info svg{width:18px;height:18px;stroke:var(--ink);stroke-width:2.2;fill:none;transition:transform .3s}
 .info[aria-expanded=true]{background:var(--ink)}.info[aria-expanded=true] svg{stroke:var(--g2);transform:rotate(180deg)}
 .desc{margin-top:8px;padding:14px 18px;border-radius:20px;border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
@@ -164,7 +172,9 @@ border:1px solid var(--edge);box-shadow:0 -20px 40px -20px #2b1f4566;animation:u
 .dots{margin-top:12px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
 .dots span{font-size:11px;font-weight:500;opacity:.6}
 .dots i{display:block;margin:0 auto 4px;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--rail);transition:all .4s}
+.dots i{display:grid!important;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:#fff}
 .dots i.on{background:var(--c);border-color:var(--c);box-shadow:0 0 12px var(--c)}
+.dots i.no{border-color:var(--soft);color:var(--soft);background:#ffffff1f}
 .dots i.td{outline:1.5px dashed var(--ink);outline-offset:2px}
 .note{margin:18px 0 0;font-size:13px;color:var(--soft);text-align:center}
 </style>
@@ -173,7 +183,7 @@ border:1px solid var(--edge);box-shadow:0 -20px 40px -20px #2b1f4566;animation:u
   <div class="const run"><header><h3>Correr</h3><p>este mes <b id="rm">0</b></p></header><div class="dots" id="rdots"></div></div>
   <div class="const cf"><header><h3>CrossFit</h3><p>este mes <b id="cm">0</b></p></header><div class="dots" id="cdots"></div></div>
 </section>
-<p class="note" id="note">Tocá una tarjeta para marcarla como hecha.</p>
+<p class="note" id="note">Tocá la tarjeta si lo hiciste, o la ✕ si no lo hiciste.</p>
 
 <style>
 .edbtn{display:block;margin:10px auto 0;min-height:44px;padding:0 22px;border-radius:22px;border:1px solid var(--edge);background:var(--glass);font-weight:500;cursor:pointer}
@@ -331,7 +341,7 @@ window.addEventListener('online',()=>{if(ls.get('dirty'))push()});
 // ---------- Calendar + Tasks
 let events=null,err=null,reqN=0,tasks=[],pend=[],taskNote='';
 const CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events',TASKS='https://tasks.googleapis.com/tasks/v1';
-const mapEv=r=>(r.items||[]).filter(e=>e.status!=='cancelled').map(e=>({id:e.id,summary:e.summary,start:e.start,description:e.description||''}));
+const mapEv=r=>(r.items||[]).filter(e=>e.status!=='cancelled').map(e=>({id:e.id,summary:e.summary,start:e.start,description:e.description||'',rec:!!e.recurringEventId}));
 async function fetchEvents(d){
   const q=new URLSearchParams({timeMin:d.toISOString(),timeMax:addDays(d,1).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'50'});
   const ev=mapEv(await(await api(CAL+'?'+q)).json());ls.set('ev:'+ymd(d),ev);return ev;
@@ -369,7 +379,7 @@ async function loadEvents(){
       const y=addDays(day,-1),yd=ymd(y);
       const yev=await fetchEvents(y);
       const late=await fetchTasks('',yd,true);
-      pend=[...yev.map(e=>({kind:'ev',date:yd,id:String(e.id),title:String(e.summary||'(sin título)'),t:pickTime(e).t})),
+      pend=[...yev.filter(e=>!e.rec).map(e=>({kind:'ev',date:yd,id:String(e.id),title:String(e.summary||'(sin título)'),t:pickTime(e).t})),
             ...late.map(t=>({kind:'task',date:t.due,id:t.id,list:t.list,title:t.title,t:t.listTitle,status:t.status}))];
       ls.set('pend',pend);
     }
@@ -406,7 +416,8 @@ function tick(){const t=hhmm();$('clk').textContent=t;for(const n of document.qu
 
 // ---------- día y línea de tiempo
 let day=new Date();day.setHours(0,0,0,0);
-const isDone=(date,id)=>!!S.marks[date+'|'+id];
+const isDone=(date,id)=>{const m=S.marks[date+'|'+id];return!!m&&!m.no};
+const isNo=(date,id)=>{const m=S.marks[date+'|'+id];return!!m&&!!m.no};
 function header(){
   const today=new Date();today.setHours(0,0,0,0);
   const diff=Math.round((day-today)/864e5);
@@ -434,7 +445,8 @@ function descText(h){
 function nowEl(){const n=document.createElement('li');n.className='now';n.dataset.t=hhmm();n.setAttribute('aria-label','ahora, '+hhmm());n.append(document.createElement('i'));return n}
 function row(date,it){
   const cat=it.fixed?(catOf(it.title)||'fx'):catOf(it.title);
-  const li=document.createElement('li');if(cat)li.className=cat;if(it.task?it.task.status==='completed':isDone(date,it.id))li.classList.add('done');
+  const li=document.createElement('li');if(cat)li.className=cat;if(it.task)li.classList.add('task');
+  if(it.task?it.task.status==='completed':isDone(date,it.id))li.classList.add('done');else if(!it.task&&isNo(date,it.id))li.classList.add('skip');
   const w=document.createElement('span');w.className='when'+(it.all?' all':'');w.textContent=it.t;
   const p=document.createElement('span');p.className='pip';
   const b=document.createElement('button');b.className='card';b.setAttribute('aria-pressed',li.classList.contains('done'));
@@ -442,9 +454,12 @@ function row(date,it){
   const k=document.createElement('span');k.className='kind';k.textContent=it.kindTxt||(cat==='run'?'cardio · correr':cat==='cf'?'entrenamiento':it.fixed?'hábito fijo':'evento');tx.append(k);
   const t=document.createElement('span');t.className='tick';
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');const pa=document.createElementNS(NS,'path');pa.setAttribute('d','M5 12.5l4.5 4.5L19 7.5');svg.append(pa);t.append(svg);
-  b.append(tx);if(it.desc)b.append(document.createElement('span'));b.append(t);
-  b.onclick=()=>it.task?toggleTask(it.task,li,b):toggle(date,it.id,it.title,catOf(it.title),li,b);
+  b.append(tx);if(it.desc)b.append(document.createElement('span'));if(!it.task)b.append(document.createElement('span'));b.append(t);
+  b.setAttribute('aria-label',it.title+': lo hice');
+  b.onclick=()=>it.task?toggleTask(it.task,li,b):toggle(date,it.id,it.title,catOf(it.title),li,b,'yes');
   li.append(w,p,b);
+  if(!it.task){const nb=document.createElement('button');nb.className='nobtn';nb.textContent='✕';nb.setAttribute('aria-label',it.title+': no lo hice');
+    nb.setAttribute('aria-pressed',li.classList.contains('skip'));nb.onclick=()=>toggle(date,it.id,it.title,catOf(it.title),li,b,'no');li.append(nb)}
   if(it.desc){
     li.classList.add('has-desc');const key=date+'|'+it.id;const open=openDesc.has(key);
     const ib=document.createElement('button');ib.className='info';ib.setAttribute('aria-expanded',open);ib.setAttribute('aria-label','Ver detalle de '+it.title);
@@ -475,14 +490,17 @@ function burst(el){
   for(let i=0;i<10;i++){const s=document.createElement('i');s.className='spark';const a=Math.PI*2*i/10;
     s.style.cssText=`right:28px;top:50%;--x:${Math.cos(a)*46}px;--y:${Math.sin(a)*34}px`;el.append(s);setTimeout(()=>s.remove(),750)}
 }
-function toggle(date,id,title,cat,li,btn){
-  const key=date+'|'+id;const was=!!S.marks[key];
+// want: 'yes' (lo hice) o 'no' (no lo hice). Tocar el mismo otra vez lo deja sin marcar.
+function toggle(date,id,title,cat,li,btn,want){
+  const key=date+'|'+id;const cur=S.marks[key];const state=cur?(cur.no?'no':'yes'):'';
+  const next=state===want?'':want;
   const marks=Object.assign({},S.marks);
-  if(was)delete marks[key];else marks[key]={d:date,t:String(title).slice(0,120),c:cat};
+  if(!next)delete marks[key];else marks[key]={d:date,t:String(title).slice(0,120),c:cat,...(next==='no'?{no:true}:{})};
   S={...S,marks};commit();
-  li.classList.toggle('done',!was);btn.setAttribute('aria-pressed',!was);
-  if(!was&&!matchMedia('(prefers-reduced-motion:reduce)').matches)burst(btn);
-  if(!was&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+  li.classList.toggle('done',next==='yes');li.classList.toggle('skip',next==='no');btn.setAttribute('aria-pressed',next==='yes');
+  const nb=li.querySelector('.nobtn');if(nb)nb.setAttribute('aria-pressed',next==='no');
+  if(next==='yes'&&!matchMedia('(prefers-reduced-motion:reduce)').matches)burst(btn);
+  if(next&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
   stats();
 }
 
@@ -561,17 +579,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=tr
 function weekStart(d){const x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
 function stats(){
   const ws=weekStart(day),we=addDays(ws,7);
-  const rd=new Set(),cd=new Set();let rm=0,cm=0;
+  const rd=new Set(),cd=new Set(),rn=new Set(),cn=new Set();let rm=0,cm=0;
   for(const m of Object.values(S.marks)){
     if(!m||!m.d)continue;const d=parseYmd(m.d);
-    if(d>=ws&&d<we){if(m.c==='run')rd.add(m.d);if(m.c==='cf')cd.add(m.d)}
-    if(d.getFullYear()===day.getFullYear()&&d.getMonth()===day.getMonth()){if(m.c==='run')rm++;if(m.c==='cf')cm++}
+    if(d>=ws&&d<we){if(m.c==='run')(m.no?rn:rd).add(m.d);if(m.c==='cf')(m.no?cn:cd).add(m.d)}
+    if(!m.no&&d.getFullYear()===day.getFullYear()&&d.getMonth()===day.getMonth()){if(m.c==='run')rm++;if(m.c==='cf')cm++}
   }
   $('rm').textContent=rm;$('cm').textContent=cm;
   const today=ymd(new Date());
-  for(const[id,set]of[['rdots',rd],['cdots',cd]]){const w=$(id);w.textContent='';
+  for(const[id,set,no]of[['rdots',rd,rn],['cdots',cd,cn]]){const w=$(id);w.textContent='';
     for(let i=0;i<7;i++){const dd=ymd(addDays(ws,i));const c=document.createElement('div');const o=document.createElement('i');
-      if(set.has(dd))o.className='on';if(dd===today)o.classList.add('td');
+      if(set.has(dd)){o.className='on';o.textContent='✓'}else if(no.has(dd)){o.className='no';o.textContent='✕'}if(dd===today)o.classList.add('td');
       const l=document.createElement('span');l.textContent='LMMJVSD'[i];c.append(o,l);w.append(c)}}
 }
 
