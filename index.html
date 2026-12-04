@@ -33,7 +33,7 @@ background:var(--g3);transition:color .6s}
 .skybg{position:fixed;inset:0;z-index:-1;background:linear-gradient(170deg,var(--g1) 0%,var(--g2) 55%,var(--g3) 100%)}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;mix-blend-mode:overlay;
 background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-main{position:relative;max-width:540px;margin:0 auto;padding:calc(clamp(20px,5vw,40px) + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(56px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+main{position:relative;max-width:540px;margin:0 auto;padding:calc(clamp(20px,5vw,40px) + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
 button{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -124,6 +124,32 @@ font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;anim
 </style>
 <div class="sync" id="sync" hidden><span id="syncTxt">Conectá tu Google para ver tu Calendar.</span><button class="pill" id="connect">Conectar con Google</button></div>
 <p class="demo" id="demo" hidden>Modo demo: eventos de ejemplo. Pegá tu Client ID en config.js para ver tu Calendar real.</p>
+<style>
+.pend{margin-top:22px;padding:14px 14px 10px;border-radius:24px;border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.pend[hidden]{display:none}
+.pend h2{margin:0 4px 8px;font:300 20px/1.2 Outfit,sans-serif}
+.pl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) 40px auto;align-items:center;gap:6px;padding:8px 6px 8px 12px;border-radius:16px;background:#ffffff26;border-left:4px solid var(--c,var(--fx))}
+.pc b{display:block;font-weight:500;overflow-wrap:anywhere}.pc small{display:block;font-size:12px;color:var(--soft)}
+.px{width:40px;height:40px;border-radius:50%;border:0;background:none;font-size:20px;cursor:pointer;color:var(--soft)}
+.pok{min-height:40px;padding:0 14px;border-radius:20px;border:0;background:var(--ink);color:var(--g2);font-weight:700;cursor:pointer;white-space:nowrap}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:1px solid var(--edge);
+background:var(--ink);color:var(--g2);font-size:30px;line-height:1;cursor:pointer;box-shadow:0 12px 30px -8px #2b1f4588;z-index:5}
+.sheet{position:fixed;inset:0;z-index:10;display:grid;align-items:end;background:#2b1f4540;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.sheet[hidden]{display:none}
+.sheet form{width:min(540px,100%);margin:0 auto;padding:20px 20px calc(20px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:var(--g2);
+border:1px solid var(--edge);box-shadow:0 -20px 40px -20px #2b1f4566;animation:up .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h2{margin:0 0 6px;font:300 28px/1 Outfit,sans-serif}
+.sheet label{display:block;font-size:14px;font-weight:700;margin:12px 0 4px}
+.sheet input,.sheet select{width:100%;font:inherit;font-size:16px;padding:11px 14px;border-radius:14px;border:1px solid var(--edge);background:#ffffff59;color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hint{margin:10px 0 0;font-size:13px;color:var(--soft)}
+.row2{display:flex;gap:10px;margin-top:16px}.row2 button{flex:1;min-height:50px;border-radius:25px;font-weight:700;cursor:pointer}
+#addCancel{border:1px solid var(--ink);background:none}#addSave{border:0;background:var(--ink);color:var(--g2)}#addSave:disabled{opacity:.5}
+#listRow[hidden]{display:none}
+</style>
+<section class="pend" id="pend" hidden aria-label="Pendientes"><h2>Quedó pendiente</h2><ul class="pl" id="pendList"></ul></section>
 <ul class="tl" id="list" aria-live="polite"><li class="skel"></li><li class="skel"></li><li class="skel"></li></ul>
 
 <style>
@@ -166,6 +192,22 @@ font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;anim
 .add{margin-top:16px;width:100%;min-height:50px;border-radius:25px;border:0;background:var(--ink);color:var(--g2);font-weight:700;cursor:pointer}
 </style>
 <button class="edbtn" id="edOpen" aria-expanded="false">Editar fijos</button>
+<button class="fab" id="fab" aria-label="Agregar">+</button>
+<div class="sheet" id="sheet" hidden>
+  <form id="addForm">
+    <h2>Anotar algo</h2>
+    <label for="addTitle">¿Qué tenés que hacer?</label>
+    <input type="text" id="addTitle" maxlength="120" autocomplete="off" placeholder="Ej.: Pagar la luz">
+    <div class="two">
+      <div><label for="addDate">Día</label><input type="date" id="addDate"></div>
+      <div><label for="addTime">Hora (opcional)</label><input type="time" id="addTime"></div>
+    </div>
+    <div id="listRow"><label for="addList">Lista de Tasks</label><select id="addList"></select></div>
+    <p class="hint" id="addHint"></p>
+    <p class="hint" id="addMsg" role="status"></p>
+    <div class="row2"><button type="button" id="addCancel">Cancelar</button><button type="submit" id="addSave">Guardar</button></div>
+  </form>
+</div>
 <button class="edbtn" id="install" hidden>Instalar app</button>
 <button class="edbtn" id="logout" hidden>Cerrar sesión de Google</button>
 <section class="ed" id="ed" hidden>
@@ -198,7 +240,9 @@ const NS='http://www.w3.org/2000/svg';
 const CFG=window.MIDIA_CONFIG||{};
 const CLIENT_ID=(CFG.clientId||'').trim();
 const DEMO=!/\.apps\.googleusercontent\.com$/.test(CLIENT_ID);
-const SCOPES='email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata';
+const SCOPES='email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/drive.appdata';
+const SCOPE_VER=2; // subir este número cada vez que cambian los permisos
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'America/Argentina/Buenos_Aires';
 const REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
 
 // ---------- guardado local
@@ -207,7 +251,7 @@ const ls={get(k){try{return JSON.parse(localStorage.getItem('midia:'+k)||'null')
   del(k){try{localStorage.removeItem('midia:'+k)}catch(e){}}};
 const DEFAULT_FIXED=[{id:'skincare',title:'Skincare',time:'',days:[0,1,2,3,4,5,6]}];
 let S=ls.get('state')||{fixed:DEFAULT_FIXED,marks:{},updated:0};
-if(!Array.isArray(S.fixed))S.fixed=DEFAULT_FIXED;if(!S.marks||typeof S.marks!=='object')S.marks={};
+if(!Array.isArray(S.fixed))S.fixed=DEFAULT_FIXED;if(!S.marks||typeof S.marks!=='object')S.marks={};if(!S.dismiss||typeof S.dismiss!=='object')S.dismiss={};
 function commit(){S.updated=Date.now();ls.set('state',S);ls.set('dirty',true);schedulePush()}
 
 // ---------- sesión de Google (sin librerías: flujo con redirección)
@@ -216,7 +260,7 @@ function readHash(){
   const p=new URLSearchParams(location.hash.slice(1));
   if(p.get('access_token')&&p.get('state')===sessionStorage.getItem('midia-state')){
     ls.set('token',{t:p.get('access_token'),exp:Date.now()+(Number(p.get('expires_in'))||3600)*1000});
-    ls.del('silentAt');ls.set('known',true);
+    ls.del('silentAt');ls.set('known',true);ls.set('scopeVer',SCOPE_VER);
     if(!ls.get('email'))rememberEmail();
   }else if(p.get('error')){ls.set('needAt',Date.now())}
   history.replaceState(null,'',location.pathname+location.search);
@@ -261,7 +305,7 @@ async function pull(){
     if(!id){await push();return}
     const remote=await(await api(`${DRIVE}/${id}?alt=media`)).json();
     if(remote&&remote.marks&&(!ls.get('dirty')||(remote.updated||0)>(S.updated||0))){
-      S={fixed:Array.isArray(remote.fixed)?remote.fixed:DEFAULT_FIXED,marks:remote.marks,updated:remote.updated||0};
+      S={fixed:Array.isArray(remote.fixed)?remote.fixed:DEFAULT_FIXED,marks:remote.marks,dismiss:remote.dismiss||{},updated:remote.updated||0};
       ls.set('state',S);ls.del('dirty');render();stats();
     }else if(ls.get('dirty'))push();
   }catch(e){if(e.message==='auth')ensureAuth();else if(String(e.message).includes('404')){fileId=null;ls.del('fileId');push()}}
@@ -284,32 +328,64 @@ async function push(){
 }
 window.addEventListener('online',()=>{if(ls.get('dirty'))push()});
 
-// ---------- Calendar
-let events=null,err=null,reqN=0;
+// ---------- Calendar + Tasks
+let events=null,err=null,reqN=0,tasks=[],pend=[],taskNote='';
+const CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events',TASKS='https://tasks.googleapis.com/tasks/v1';
+const mapEv=r=>(r.items||[]).filter(e=>e.status!=='cancelled').map(e=>({id:e.id,summary:e.summary,start:e.start,description:e.description||''}));
+async function fetchEvents(d){
+  const q=new URLSearchParams({timeMin:d.toISOString(),timeMax:addDays(d,1).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'50'});
+  const ev=mapEv(await(await api(CAL+'?'+q)).json());ls.set('ev:'+ymd(d),ev);return ev;
+}
+async function taskLists(){
+  const r=await(await api(TASKS+'/users/@me/lists?maxResults=50')).json();
+  const l=(r.items||[]).map(x=>({id:x.id,title:String(x.title||'Mis tareas')}));ls.set('lists',l);return l;
+}
+// tareas con fecha en un rango; due de Google Tasks es solo fecha (a las 00:00 UTC)
+async function fetchTasks(fromDate,toDate,onlyOpen){
+  const lists=await taskLists();const out=[];
+  await Promise.all(lists.map(async l=>{
+    const q=new URLSearchParams({maxResults:'100',showCompleted:onlyOpen?'false':'true',showHidden:onlyOpen?'false':'true',dueMax:toDate+'T23:59:59.000Z'});
+    if(fromDate)q.set('dueMin',fromDate+'T00:00:00.000Z');
+    const r=await(await api(`${TASKS}/lists/${encodeURIComponent(l.id)}/tasks?`+q)).json();
+    for(const t of r.items||[])if(t.title&&t.due)out.push({id:t.id,list:l.id,listTitle:l.title,title:String(t.title),status:t.status,due:t.due.slice(0,10),notes:t.notes||''});
+  }));
+  return out;
+}
 async function loadEvents(){
-  const date=ymd(day),n=++reqN;
-  const cached=ls.get('ev:'+date);events=cached;err=null;render();
-  if(DEMO){events=demoEvents(date);render();return}
-  if(!token()){if(!cached)events=[];render();ensureAuth();return}
+  const date=ymd(day),n=++reqN,isToday=date===ymd(new Date());
+  events=ls.get('ev:'+date);tasks=ls.get('tk:'+date)||[];pend=isToday?(ls.get('pend')||[]):[];err=null;render();
+  if(DEMO){events=demoEvents(date);tasks=demoTasks(date);pend=isToday?demoPend():[];render();return}
+  if(!token()){if(!events)events=[];render();ensureAuth();return}
   try{
-    const q=new URLSearchParams({timeMin:day.toISOString(),timeMax:addDays(day,1).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'50'});
-    const r=await(await api('https://www.googleapis.com/calendar/v3/calendars/primary/events?'+q)).json();
-    if(n!==reqN)return;
-    events=(r.items||[]).filter(e=>e.status!=='cancelled').map(e=>({id:e.id,summary:e.summary,start:e.start,description:e.description||''}));
-    ls.set('ev:'+date,events);$('sync').hidden=true;render();
+    events=await fetchEvents(day);if(n!==reqN)return;$('sync').hidden=true;render();
   }catch(e){
     if(n!==reqN)return;
-    if(e.message==='auth'){if(!events)events=[];render();ensureAuth()}
-    else{err=navigator.onLine?'No pude leer tu Calendar.':'Sin conexión: te muestro lo último que vi.';if(!events)events=[];render()}
+    if(e.message==='auth'){if(!events)events=[];render();ensureAuth();return}
+    err=navigator.onLine?'No pude leer tu Calendar.':'Sin conexión: te muestro lo último que vi.';if(!events)events=[];render();return;
   }
+  try{
+    tasks=await fetchTasks(date,date,false);ls.set('tk:'+date,tasks);taskNote='';
+    if(isToday){
+      const y=addDays(day,-1),yd=ymd(y);
+      const yev=await fetchEvents(y);
+      const late=await fetchTasks('',yd,true);
+      pend=[...yev.map(e=>({kind:'ev',date:yd,id:String(e.id),title:String(e.summary||'(sin título)'),t:pickTime(e).t})),
+            ...late.map(t=>({kind:'task',date:t.due,id:t.id,list:t.list,title:t.title,t:t.listTitle,status:t.status}))];
+      ls.set('pend',pend);
+    }
+  }catch(e){if(e.message==='auth')ensureAuth();else taskNote='No pude leer Google Tasks. ¿Habilitaste "Google Tasks API" en Google Cloud?'}
+  if(n===reqN)render();
 }
 function ensureAuth(){
   if(DEMO)return;
+  if(ls.get('known')&&ls.get('scopeVer')!==SCOPE_VER){needLogin('Nuevas funciones: tocá Conectar para darle permiso a Tasks y para agendar.');return}
   // reintenta en silencio (sin que toques nada) como mucho una vez cada 2 minutos
   const now=Date.now(),last=ls.get('silentAt')||0,need=ls.get('needAt')||0;
   if(navigator.onLine&&now-last>120000&&now-need>120000){ls.set('silentAt',now);login(false);return}
   needLogin(ls.get('known')?'Tu sesión de Google venció. Tocá para volver a conectarte.':'Conectá tu Google para ver tu Calendar.');
 }
+function demoTasks(date){return[{id:'t1',list:'l1',listTitle:'Finanzas',title:'Pagar la luz',status:'needsAction',due:date,notes:''}]}
+function demoPend(){const y=ymd(addDays(new Date(),-1));return[{kind:'ev',date:y,id:'dy1',title:'Leer apunte de SSL',t:'15:00'},{kind:'task',date:y,id:'t0',list:'l1',title:'Pagar internet',t:'Finanzas',status:'needsAction'}]}
 function demoEvents(date){return[
   {id:'d1',summary:'Correr',start:{dateTime:date+'T07:00:00'},description:'ANTES (10\'):<br>• 5\' caminata rápida<br>• Elevación de talones: 2x15<br><br>BLOQUE (24\'):<br>• 1\' trote + 2\' caminata → x8'},
   {id:'d2',summary:'Estudiar SSL',start:{dateTime:date+'T15:00:00'}},
@@ -358,16 +434,16 @@ function descText(h){
 function nowEl(){const n=document.createElement('li');n.className='now';n.dataset.t=hhmm();n.setAttribute('aria-label','ahora, '+hhmm());n.append(document.createElement('i'));return n}
 function row(date,it){
   const cat=it.fixed?(catOf(it.title)||'fx'):catOf(it.title);
-  const li=document.createElement('li');if(cat)li.className=cat;if(isDone(date,it.id))li.classList.add('done');
+  const li=document.createElement('li');if(cat)li.className=cat;if(it.task?it.task.status==='completed':isDone(date,it.id))li.classList.add('done');
   const w=document.createElement('span');w.className='when'+(it.all?' all':'');w.textContent=it.t;
   const p=document.createElement('span');p.className='pip';
   const b=document.createElement('button');b.className='card';b.setAttribute('aria-pressed',li.classList.contains('done'));
   const tx=document.createElement('span');const n=document.createElement('span');n.className='ttl';n.textContent=it.title;tx.append(n);
-  const k=document.createElement('span');k.className='kind';k.textContent=cat==='run'?'cardio · correr':cat==='cf'?'entrenamiento':it.fixed?'hábito fijo':'evento';tx.append(k);
+  const k=document.createElement('span');k.className='kind';k.textContent=it.kindTxt||(cat==='run'?'cardio · correr':cat==='cf'?'entrenamiento':it.fixed?'hábito fijo':'evento');tx.append(k);
   const t=document.createElement('span');t.className='tick';
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');const pa=document.createElementNS(NS,'path');pa.setAttribute('d','M5 12.5l4.5 4.5L19 7.5');svg.append(pa);t.append(svg);
   b.append(tx);if(it.desc)b.append(document.createElement('span'));b.append(t);
-  b.onclick=()=>toggle(date,it.id,it.title,catOf(it.title),li,b);
+  b.onclick=()=>it.task?toggleTask(it.task,li,b):toggle(date,it.id,it.title,catOf(it.title),li,b);
   li.append(w,p,b);
   if(it.desc){
     li.classList.add('has-desc');const key=date+'|'+it.id;const open=openDesc.has(key);
@@ -384,11 +460,14 @@ function render(){
   if(!events&&!err){for(let i=0;i<3;i++){const li=document.createElement('li');li.className='skel';ul.append(li)}return}
   const cal=(events||[]).map(ev=>{const title=String(ev.summary||'(sin título)');const tm=pickTime(ev);
     return{id:String(ev.id||title+tm.t),title,t:tm.t,ms:tm.ms,all:tm.all,desc:descText(ev.description)}});
-  const items=[...fixedFor(day),...cal].sort((a,b)=>a.ms-b.ms);
+  const tk=(tasks||[]).map(t=>({id:'tk-'+t.id,title:t.title,t:'tarea',ms:-.5,all:true,task:t,desc:t.notes,kindTxt:'tarea · '+t.listTitle}));
+  const items=[...fixedFor(day),...tk,...cal].sort((a,b)=>a.ms-b.ms);
+  renderPend();
   const isToday=date===ymd(new Date());const now=Date.now();let placed=!isToday;
   for(const it of items){if(!placed&&!it.all&&it.ms>now){ul.append(nowEl());placed=true}ul.append(row(date,it))}
   if(!placed&&items.length)ul.append(nowEl());
   if(!items.length&&!err){const li=document.createElement('li');li.className='empty';li.textContent='Cielo despejado. Nada para hoy 🌙';ul.append(li)}
+  if(taskNote&&!err){const p=document.createElement('li');p.className='errl';p.textContent=taskNote;ul.append(p)}
   if(err){const p=document.createElement('li');p.className='errl';p.textContent=err+' ';
     const b=document.createElement('button');b.textContent='Reintentar';b.onclick=loadEvents;p.append(b);ul.append(p)}
 }
@@ -406,6 +485,77 @@ function toggle(date,id,title,cat,li,btn){
   if(!was&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
   stats();
 }
+
+// ---------- tareas de Google Tasks
+async function setTaskStatus(t,status){
+  if(DEMO)return;
+  await api(`${TASKS}/lists/${encodeURIComponent(t.list)}/tasks/${encodeURIComponent(t.id)}`,{method:'PATCH',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(status==='completed'?{status}:{status,completed:null})});
+}
+async function toggleTask(t,li,btn){
+  const was=t.status==='completed',ns=was?'needsAction':'completed';t.status=ns;
+  li.classList.toggle('done',!was);btn.setAttribute('aria-pressed',!was);
+  if(!was&&!matchMedia('(prefers-reduced-motion:reduce)').matches)burst(btn);
+  try{await setTaskStatus(t,ns);ls.set('tk:'+ymd(day),tasks)}
+  catch(e){t.status=was?'completed':'needsAction';li.classList.toggle('done',was);$('note').textContent='No pude actualizar la tarea en Google Tasks.';if(e.message==='auth')ensureAuth()}
+}
+
+// ---------- pendientes de ayer (eventos sin marcar y tareas vencidas)
+function renderPend(){
+  const w=$('pend'),ul=$('pendList');ul.textContent='';
+  const vis=pend.filter(p=>!S.dismiss[p.date+'|'+p.id]&&(p.kind==='task'?p.status!=='completed':!S.marks[p.date+'|'+p.id]));
+  w.hidden=!vis.length||ymd(day)!==ymd(new Date());if(w.hidden)return;
+  for(const p of vis){
+    const li=document.createElement('li');li.className='pc '+(catOf(p.title)||'');
+    const tx=document.createElement('span');const a=document.createElement('b');a.textContent=p.title;
+    const sm=document.createElement('small');const dd=parseYmd(p.date);
+    sm.textContent=(p.kind==='task'?'tarea · '+p.t+' · ':p.t+' · ')+(p.date===ymd(addDays(new Date(),-1))?'ayer':DAYS[dd.getDay()]+' '+dd.getDate());
+    tx.append(a,sm);
+    const x=document.createElement('button');x.className='px';x.textContent='×';x.setAttribute('aria-label','Descartar '+p.title);
+    x.onclick=()=>{S={...S,dismiss:{...S.dismiss,[p.date+'|'+p.id]:true}};commit();renderPend()};
+    const ok=document.createElement('button');ok.className='pok';ok.textContent='Hecho';ok.setAttribute('aria-label','Marcar '+p.title+' como hecho');
+    ok.onclick=async()=>{
+      if(p.kind==='task'){p.status='completed';renderPend();try{await setTaskStatus(p,'completed')}catch(e){p.status='needsAction';renderPend()}}
+      else{S={...S,marks:{...S.marks,[p.date+'|'+p.id]:{d:p.date,t:p.title.slice(0,120),c:catOf(p.title)}}};commit();renderPend();stats()}
+    };
+    li.append(tx,x,ok);ul.append(li);
+  }
+}
+
+// ---------- carga rápida: con hora → Calendar; sin hora → Google Tasks
+const localISO=d=>`${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+async function openAdd(){
+  $('sheet').hidden=false;$('addDate').value=ymd(day);$('addTitle').value='';$('addTime').value='';$('addMsg').textContent='';addMode();
+  setTimeout(()=>$('addTitle').focus(),50);
+  const sel=$('addList');let lists=ls.get('lists')||[];
+  if(DEMO)lists=[{id:'l1',title:'Mis tareas'},{id:'l2',title:'Finanzas'}];
+  else if(token())try{lists=await taskLists()}catch(e){}
+  sel.textContent='';for(const l of lists){const o=document.createElement('option');o.value=l.id;o.textContent=l.title;sel.append(o)}
+  if(ls.get('lastList')&&lists.some(l=>l.id===ls.get('lastList')))sel.value=ls.get('lastList');
+}
+function addMode(){const t=!!$('addTime').value;$('listRow').hidden=t;
+  $('addHint').textContent=t?'Con hora: se agenda en tu Google Calendar.':'Sin hora: se guarda como tarea en Google Tasks.'}
+async function saveAdd(e){
+  e.preventDefault();const title=$('addTitle').value.trim(),date=$('addDate').value,time=$('addTime').value;
+  if(!title){$('addTitle').focus();return}
+  if(!/^\d{4}-\d\d-\d\d$/.test(date)){$('addMsg').textContent='Elegí una fecha.';return}
+  if(DEMO){$('addMsg').textContent='En modo demo no se guarda: conectá tu Google.';return}
+  const btn=$('addSave');btn.disabled=true;$('addMsg').textContent='Guardando…';
+  try{
+    if(time){
+      const[h,m]=time.split(':').map(Number);const st=parseYmd(date);st.setHours(h,m,0,0);const en=new Date(st.getTime()+3600000);
+      await api(CAL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({summary:title,start:{dateTime:localISO(st),timeZone:TZ},end:{dateTime:localISO(en),timeZone:TZ}})});
+    }else{
+      const list=$('addList').value||'@default';ls.set('lastList',list);
+      await api(`${TASKS}/lists/${encodeURIComponent(list)}/tasks`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,due:date+'T00:00:00.000Z'})});
+    }
+    $('sheet').hidden=true;if(date===ymd(day))loadEvents();
+  }catch(er){$('addMsg').textContent=er.message==='auth'?'Tu sesión venció: volvé a conectarte.':'No se pudo guardar. Probá de nuevo.';if(er.message==='auth')ensureAuth()}
+  finally{btn.disabled=false}
+}
+$('fab').onclick=openAdd;$('addCancel').onclick=()=>{$('sheet').hidden=true};
+$('addTime').addEventListener('input',addMode);$('addForm').addEventListener('submit',saveAdd);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=true});
 
 // ---------- semana
 function weekStart(d){const x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
@@ -449,7 +599,7 @@ function go(d){day=d;header();stats();loadEvents()}
 $('prev').onclick=()=>go(addDays(day,-1));
 $('next').onclick=()=>go(addDays(day,1));
 $('goToday').onclick=()=>{const t=new Date();t.setHours(0,0,0,0);go(t)};
-document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||!$('sheet').hidden)return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
 $('connect').onclick=()=>{ls.del('needAt');login(true)};
 $('logout').onclick=()=>{ls.del('token');ls.del('email');ls.del('known');ls.del('fileId');fileId=null;$('logout').hidden=true;needLogin('Sesión cerrada.')};
 let deferred=null;
@@ -467,6 +617,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 readHash();
 sky();header();stats();tick();
 $('demo').hidden=!DEMO;
+if(!DEMO&&token()&&ls.get('known')&&ls.get('scopeVer')!==SCOPE_VER){ls.del('token')}
 if(!DEMO&&token()){$('logout').hidden=false;pull();if(!ls.get('email'))rememberEmail()}
 loadEvents();
 }
