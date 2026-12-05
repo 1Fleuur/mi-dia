@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que abra rápido y sin conexión.
 // Cambiá el número de versión cada vez que subas cambios.
-const CACHE = 'midia-v7';
+const CACHE = 'midia-v10';
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

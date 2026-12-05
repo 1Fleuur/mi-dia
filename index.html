@@ -102,8 +102,7 @@ font-size:16px;font-weight:700;color:var(--soft);display:grid;place-items:center
 .skip .pip{background:transparent;box-shadow:0 0 0 2px var(--soft) inset,0 0 0 4px var(--glass)}
 .more{position:relative;z-index:1;margin:6px 0 -6px -6px;min-height:32px;padding:0 6px;border-radius:10px;border:0;background:none;font:500 13px/1 "DM Sans",sans-serif;color:var(--soft);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .more:hover{color:var(--ink)}.more span{display:inline-block;transition:transform .3s}.more[aria-expanded=true] span{transform:rotate(180deg)}
-.desc{margin-top:8px;padding:14px 18px;border-radius:20px;border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;animation:op .3s ease-out}
+.desc{grid-column:1/-1;margin:2px 0 0;padding:12px 2px 2px;border-top:1px solid var(--edge);font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;animation:op .3s ease-out;position:relative}
 .desc[hidden]{display:none}
 @keyframes op{from{opacity:0;transform:translateY(-6px)}}
 .done .card{opacity:.5;filter:saturate(.5)}
@@ -183,6 +182,7 @@ border:1px solid var(--edge);box-shadow:0 -20px 40px -20px #2b1f4566;animation:u
 
 <style>
 .week{margin-top:34px;display:grid;gap:12px}
+.consts{display:grid;gap:12px}
 .week h2{margin:0;font:300 28px/1 Outfit,sans-serif;letter-spacing:-.01em}
 .const{padding:16px 18px;border-radius:24px;border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .const header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -201,8 +201,19 @@ border:1px solid var(--edge);box-shadow:0 -20px 40px -20px #2b1f4566;animation:u
 </style>
 <section class="week" aria-label="Tu semana">
   <h2>Tu semana</h2>
-  <div class="const run"><header><h3>Correr</h3><p>este mes <b id="rm">0</b></p></header><div class="dots" id="rdots"></div></div>
-  <div class="const cf"><header><h3>CrossFit</h3><p>este mes <b id="cm">0</b></p></header><div class="dots" id="cdots"></div></div>
+  <div id="consts" class="consts"></div>
+  <button class="edbtn" id="trOpen" aria-expanded="false">Editar seguimientos</button>
+  <div class="ed" id="trEd" hidden>
+    <h2>Seguimientos</h2>
+    <ul class="fxl" id="trList"></ul>
+    <form id="trForm">
+      <label for="trName">Nombre</label>
+      <input type="text" id="trName" placeholder="Ej.: Leer" maxlength="30" autocomplete="off">
+      <label for="trKeys">Palabras que buscar en el título (separadas por coma). Con = adelante busca el título exacto: =leer</label>
+      <input type="text" id="trKeys" placeholder="Ej.: leer, lectura" maxlength="120" autocomplete="off">
+      <button class="add" type="submit">Agregar seguimiento</button>
+    </form>
+  </div>
 </section>
 <p class="note" id="note">Tocá la tarjeta si lo hiciste, o la ✕ si no lo hiciste.</p>
 
@@ -336,7 +347,7 @@ async function pull(){
     if(!id){await push();return}
     const remote=await(await api(`${DRIVE}/${id}?alt=media`)).json();
     if(remote&&remote.marks&&(!ls.get('dirty')||(remote.updated||0)>(S.updated||0))){
-      S={fixed:Array.isArray(remote.fixed)?remote.fixed:DEFAULT_FIXED,marks:remote.marks,dismiss:remote.dismiss||{},updated:remote.updated||0};
+      S={fixed:Array.isArray(remote.fixed)?remote.fixed:DEFAULT_FIXED,marks:remote.marks,dismiss:remote.dismiss||{},trackers:Array.isArray(remote.trackers)?remote.trackers:undefined,updated:remote.updated||0};
       ls.set('state',S);ls.del('dirty');render();stats();
     }else if(ls.get('dirty'))push();
   }catch(e){if(e.message==='auth')ensureAuth();else if(String(e.message).includes('404')){fileId=null;ls.del('fileId');push()}}
@@ -491,7 +502,7 @@ function row(date,it){
     ib.append(document.createTextNode(open?'ocultar detalle ':'ver detalle '));const ar=document.createElement('span');ar.textContent='▾';ib.append(ar);
     const d=document.createElement('div');d.className='desc';d.textContent=it.desc;d.hidden=!open;
     ib.onclick=()=>{const o=d.hidden;d.hidden=!o;ib.setAttribute('aria-expanded',o);ib.firstChild.textContent=o?'ocultar detalle ':'ver detalle ';if(o)openDesc.add(key);else openDesc.delete(key)};
-    col.append(ib);li.append(d);
+    col.append(ib);card.append(d);
   }
   return li;
 }
@@ -602,22 +613,51 @@ $('addTime').addEventListener('input',addMode);$('addForm').addEventListener('su
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=true});
 
 // ---------- semana
+// seguimientos: cada uno busca palabras en el título de lo que marcaste
+const DEFAULT_TRACKERS=[
+  {id:'run',name:'Correr',keys:'correr, running, trote',color:'#ff6f59'},
+  {id:'cf',name:'CrossFit',keys:'crossfit, cross fit, galpon, box, wod',color:'#2fc4a0'},
+  {id:'read',name:'Leer',keys:'=leer',color:'#ffb347'}];
+const TR_COLORS=['#ffb347','#5aa9ff','#ff7eb6','#b28dff','#7ad46b','#ffd84d'];
+const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function trackers(){return Array.isArray(S.trackers)?S.trackers:DEFAULT_TRACKERS}
+function trackerMatch(tr,m){
+  if(m.c&&m.c===tr.id)return true;
+  // una palabra con "=" adelante busca el título exacto (ej.: "=leer" cuenta "Leer" pero no "Leer apunte")
+  const t=norm(m.t);return String(tr.keys||'').split(',').map(k=>norm(k).trim()).filter(Boolean)
+    .some(k=>k.startsWith('=')?t.trim()===k.slice(1).trim():new RegExp('(^|[^a-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(t));
+}
 function weekStart(d){const x=new Date(d);x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
 function stats(){
-  const ws=weekStart(day),we=addDays(ws,7);
-  const rd=new Set(),cd=new Set(),rn=new Set(),cn=new Set();let rm=0,cm=0;
-  for(const m of Object.values(S.marks)){
-    if(!m||!m.d)continue;const d=parseYmd(m.d);
-    if(d>=ws&&d<we){if(m.c==='run')(m.no?rn:rd).add(m.d);if(m.c==='cf')(m.no?cn:cd).add(m.d)}
-    if(!m.no&&d.getFullYear()===day.getFullYear()&&d.getMonth()===day.getMonth()){if(m.c==='run')rm++;if(m.c==='cf')cm++}
+  const ws=weekStart(day),we=addDays(ws,7),today=ymd(new Date());
+  const box=$('consts');box.textContent='';
+  for(const tr of trackers()){
+    const yes=new Set(),no=new Set();let month=0;
+    for(const m of Object.values(S.marks)){
+      if(!m||!m.d||!trackerMatch(tr,m))continue;const d=parseYmd(m.d);
+      if(d>=ws&&d<we)(m.no?no:yes).add(m.d);
+      if(!m.no&&d.getFullYear()===day.getFullYear()&&d.getMonth()===day.getMonth())month++;
+    }
+    const c=document.createElement('div');c.className='const';c.style.setProperty('--c',tr.color||'#9b7bff');
+    const h=document.createElement('header');const h3=document.createElement('h3');h3.textContent=tr.name;
+    const p=document.createElement('p');p.append('este mes ');const b=document.createElement('b');b.textContent=month;p.append(b);h.append(h3,p);
+    const dots=document.createElement('div');dots.className='dots';
+    for(let i=0;i<7;i++){const dd=ymd(addDays(ws,i));const cell=document.createElement('div');const o=document.createElement('i');
+      if(yes.has(dd)){o.className='on';o.textContent='✓'}else if(no.has(dd)){o.className='no';o.textContent='✕'}if(dd===today)o.classList.add('td');
+      const l=document.createElement('span');l.textContent='LMMJVSD'[i];cell.append(o,l);dots.append(cell)}
+    c.append(h,dots);box.append(c);
   }
-  $('rm').textContent=rm;$('cm').textContent=cm;
-  const today=ymd(new Date());
-  for(const[id,set,no]of[['rdots',rd,rn],['cdots',cd,cn]]){const w=$(id);w.textContent='';
-    for(let i=0;i<7;i++){const dd=ymd(addDays(ws,i));const c=document.createElement('div');const o=document.createElement('i');
-      if(set.has(dd)){o.className='on';o.textContent='✓'}else if(no.has(dd)){o.className='no';o.textContent='✕'}if(dd===today)o.classList.add('td');
-      const l=document.createElement('span');l.textContent='LMMJVSD'[i];c.append(o,l);w.append(c)}}
 }
+function drawTrackers(){const ul=$('trList');ul.textContent='';
+  for(const tr of trackers()){const li=document.createElement('li');const sp=document.createElement('span');sp.textContent=tr.name;
+    const sm=document.createElement('small');sm.textContent='busca: '+tr.keys;sp.append(sm);
+    const d=document.createElement('button');d.className='del';d.textContent='×';d.setAttribute('aria-label','Borrar '+tr.name);
+    d.onclick=()=>{S={...S,trackers:trackers().filter(x=>x!==tr)};commit();drawTrackers();stats()};li.append(sp,d);ul.append(li)}}
+$('trOpen').onclick=()=>{const ed=$('trEd');ed.hidden=!ed.hidden;$('trOpen').setAttribute('aria-expanded',!ed.hidden);$('trOpen').textContent=ed.hidden?'Editar seguimientos':'Cerrar';if(!ed.hidden)drawTrackers()};
+$('trForm').addEventListener('submit',e=>{e.preventDefault();const n=$('trName').value.trim();const k=$('trKeys').value.trim()||n;
+  if(!n){$('trName').focus();return}
+  const list=trackers();S={...S,trackers:[...list,{id:Date.now().toString(36),name:n,keys:k,color:TR_COLORS[list.length%TR_COLORS.length]}]};commit();
+  $('trName').value='';$('trKeys').value='';drawTrackers();stats()});
 
 // ---------- editor de fijos
 let newDays=[0,1,2,3,4,5,6];const DL=['D','L','M','M','J','V','S'];
