@@ -100,7 +100,8 @@ font-size:16px;font-weight:700;color:var(--soft);display:grid;place-items:center
 .skip .ttl{text-decoration:line-through;text-decoration-style:wavy;text-decoration-thickness:1px}
 .skip .nobtn{background:var(--soft);color:var(--g2);border-color:transparent}
 .skip .pip{background:transparent;box-shadow:0 0 0 2px var(--soft) inset,0 0 0 4px var(--glass)}
-.more{position:relative;z-index:1;margin:6px 0 -6px -6px;min-height:32px;padding:0 6px;border-radius:10px;border:0;background:none;font:500 13px/1 "DM Sans",sans-serif;color:var(--soft);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.acts{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 0 -6px -6px}
+.more{position:relative;z-index:1;margin:0;min-height:32px;padding:0 6px;border-radius:10px;border:0;background:none;font:500 13px/1 "DM Sans",sans-serif;color:var(--soft);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .more:hover{color:var(--ink)}.more span{display:inline-block;transition:transform .3s}.more[aria-expanded=true] span{transform:rotate(180deg)}
 .desc{grid-column:1/-1;margin:2px 0 0;padding:12px 2px 2px;border-top:1px solid var(--edge);font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;animation:op .3s ease-out;position:relative}
 .desc[hidden]{display:none}
@@ -235,6 +236,52 @@ border:1px solid var(--edge);box-shadow:0 -20px 40px -20px #2b1f4566;animation:u
 </style>
 <button class="edbtn" id="edOpen" aria-expanded="false">Editar fijos</button>
 <button class="fab" id="fab" aria-label="Agregar">+</button>
+<style>
+.play{font-weight:700;color:var(--ink);font-size:13px}
+.focus{position:fixed;inset:0;z-index:20;overflow-y:auto;color:var(--ink);
+background:linear-gradient(170deg,var(--g1) 0%,var(--g2) 55%,var(--g3) 100%)}
+.focus[hidden]{display:none}
+.fwrap{max-width:540px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;align-items:center;gap:18px;
+padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));text-align:center}
+.fphase{margin:0;font:500 15px/1.3 "DM Sans",sans-serif;letter-spacing:.02em;opacity:.75}
+.ftitle{margin:0;font:300 clamp(26px,7vw,36px)/1.15 Outfit,sans-serif;text-wrap:balance}
+.fring{position:relative;width:min(74vw,300px);aspect-ratio:1}
+.fring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.fring circle{fill:none;stroke-width:5;stroke-linecap:round}
+.fring .bg{stroke:var(--rail)}.fring .fg{stroke:var(--ink);transition:stroke-dashoffset .9s linear}
+.focus.brk .fring .fg{stroke:#2fc4a0}
+.ftime{position:absolute;inset:0;display:grid;place-items:center;font:200 clamp(56px,17vw,84px)/1 Outfit,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.fhint{margin:-6px 0 0;font-size:14px;opacity:.8;min-height:1.4em}
+.fbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.fbtns button{min-height:48px;padding:0 22px;border-radius:24px;font-weight:700;cursor:pointer;border:1px solid var(--ink);background:none}
+.fbtns button.pri{background:var(--ink);color:var(--g2);border-color:var(--ink)}
+.fbtns[hidden],.fmins[hidden]{display:none}
+.fmins{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.fmins button{min-width:56px;min-height:40px;border-radius:20px;border:1px solid var(--edge);background:var(--glass);font-weight:500;cursor:pointer}
+.fmins button[aria-pressed=true]{background:var(--ink);color:var(--g2);border-color:var(--ink)}
+.fdesc{width:100%;text-align:start;padding:16px 20px;border-radius:22px;border:1px solid var(--edge);background:var(--glass);
+backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.fdesc[hidden]{display:none}
+.fmark{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--ink);background:none;font-weight:500;cursor:pointer;opacity:.6}
+.fmark[aria-pressed=true]{background:#2fc4a0;border-color:#2fc4a0;color:#fff;opacity:1}.fmark[hidden],#fBrkCal[hidden],#fShort[hidden],#fLong[hidden],#fNext[hidden],#fMore[hidden]{display:none}
+.fdesc b{display:block;margin-bottom:4px;font:500 13px/1.3 "DM Sans",sans-serif;opacity:.7}
+</style>
+<section class="focus" id="focus" hidden role="dialog" aria-label="Cronómetro de estudio">
+  <div class="fwrap">
+    <p class="fphase" id="fPhase">Estudiando</p>
+    <h2 class="ftitle" id="fTitle"></h2>
+    <div class="fmins" id="fMins" role="group" aria-label="Duración del bloque"></div>
+    <div class="fring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" id="fRing" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="0"/></svg>
+      <div class="ftime" id="fTime" aria-live="off">30:00</div></div>
+    <p class="fhint" id="fHint"></p>
+    <div class="fbtns" id="fRun"><button id="fPause">Pausar</button><button id="fStop">Terminar</button></div>
+    <button class="fmark" id="fMark" aria-pressed="true" hidden>✓ Terminé este tema</button>
+    <div class="fbtns" id="fChoose" hidden><button class="pri" id="fBrkCal" hidden></button><button class="pri" id="fShort">Descanso corto · 5</button><button class="pri" id="fLong">Descanso largo · 15</button><button id="fEnd1">Terminar</button></div>
+    <div class="fbtns" id="fAgain" hidden><button class="pri" id="fNext" hidden></button><button class="pri" id="fMore">Otro bloque</button><button id="fEnd2">Terminar</button></div>
+    <div class="fbtns" id="fDone" hidden><button class="pri" id="fYes">✓ Sí, lo terminé</button><button id="fNo">Todavía no</button></div>
+    <div class="fdesc" id="fDesc" hidden><b>Detalle del evento</b><span id="fDescTxt"></span></div>
+  </div>
+</section>
 <div class="sheet" id="sheet" hidden>
   <form id="addForm">
     <h2>Anotar algo</h2>
@@ -373,7 +420,7 @@ window.addEventListener('online',()=>{if(ls.get('dirty'))push()});
 // ---------- Calendar + Tasks
 let events=null,err=null,reqN=0,tasks=[],pend=[],taskNote='';
 const CAL='https://www.googleapis.com/calendar/v3/calendars/primary/events',TASKS='https://tasks.googleapis.com/tasks/v1';
-const mapEv=r=>(r.items||[]).filter(e=>e.status!=='cancelled').map(e=>({id:e.id,summary:e.summary,start:e.start,description:e.description||'',rec:!!e.recurringEventId}));
+const mapEv=r=>(r.items||[]).filter(e=>e.status!=='cancelled').map(e=>({id:e.id,summary:e.summary,start:e.start,end:e.end,description:e.description||'',rec:!!e.recurringEventId}));
 async function fetchEvents(d){
   const q=new URLSearchParams({timeMin:d.toISOString(),timeMax:addDays(d,1).toISOString(),singleEvents:'true',orderBy:'startTime',maxResults:'50'});
   const ev=mapEv(await(await api(CAL+'?'+q)).json());ls.set('ev:'+ymd(d),ev);return ev;
@@ -428,9 +475,9 @@ function ensureAuth(){
 }
 function demoTasks(date){return[{id:'t1',list:'l1',listTitle:'Finanzas',title:'Pagar la luz',status:'needsAction',due:date,notes:''}]}
 function demoPend(){const y=ymd(addDays(new Date(),-1));return[{kind:'ev',date:y,id:'dy1',title:'Leer apunte de SSL',t:'15:00'},{kind:'task',date:y,id:'t0',list:'l1',title:'Pagar internet',t:'Finanzas',status:'needsAction'}]}
-function demoEvents(date){return[
+function demoEvents(date){const E=(id,t,a,b,d)=>({id,summary:t,start:{dateTime:date+'T'+a+':00'},end:{dateTime:date+'T'+b+':00'},description:d||''});return[
+  E('s1','SSL 1.1 – Repasar LF','15:00','15:30','Repasar Lenguajes Formales: alfabeto, cadena, lenguaje.'),E('s2','Descanso','15:30','15:35'),E('s3','SSL 1.2 – Gramáticas','15:35','16:05','Gramáticas formales y jerarquía de Chomsky.'),
   {id:'d1',summary:'Correr',start:{dateTime:date+'T07:00:00'},description:'ANTES (10\'):<br>• 5\' caminata rápida<br>• Elevación de talones: 2x15<br><br>BLOQUE (24\'):<br>• 1\' trote + 2\' caminata → x8'},
-  {id:'d2',summary:'Estudiar SSL',start:{dateTime:date+'T15:00:00'}},
   {id:'d3',summary:'CrossFit',start:{dateTime:date+'T19:00:00'}}]}
 
 // ---------- cielo según la hora
@@ -496,21 +543,29 @@ function row(date,it){
   if(!it.task){const nb=document.createElement('button');nb.className='nobtn';nb.textContent='✕';nb.setAttribute('aria-label',it.title+': no lo hice');
     nb.setAttribute('aria-pressed',li.classList.contains('skip'));nb.onclick=()=>toggle(date,it.id,it.title,catOf(it.title),li,card,'no');card.append(nb)}
   card.append(t);li.append(w,p,card);
+  const acts=document.createElement('div');acts.className='acts';
   if(it.desc){
     li.classList.add('has-desc');const key=date+'|'+it.id;const open=openDesc.has(key);
     const ib=document.createElement('button');ib.className='more';ib.setAttribute('aria-expanded',open);
     ib.append(document.createTextNode(open?'ocultar detalle ':'ver detalle '));const ar=document.createElement('span');ar.textContent='▾';ib.append(ar);
     const d=document.createElement('div');d.className='desc';d.textContent=it.desc;d.hidden=!open;
     ib.onclick=()=>{const o=d.hidden;d.hidden=!o;ib.setAttribute('aria-expanded',o);ib.firstChild.textContent=o?'ocultar detalle ':'ver detalle ';if(o)openDesc.add(key);else openDesc.delete(key)};
-    col.append(ib);card.append(d);
+    acts.append(ib);card.append(d);
   }
+  if(!it.task&&(!it.fixed||/estudi|leer|lectura|repas|ssl|parcial|final/i.test(it.title))){
+    const go=document.createElement('button');go.className='more play';go.textContent='\u25B6\uFE0E cronómetro';go.setAttribute('aria-label','Empezar cronómetro: '+it.title);
+    go.onclick=()=>startFocus(it.ev?evInfo(it.ev,date):{title:it.title,desc:it.desc||'',date,id:it.id,task:null});acts.prepend(go);
+  }
+  if(acts.childNodes.length)col.append(acts);
   return li;
 }
 function render(){
+  // si el cronómetro terminó un bloque antes de que cargara el Calendar, busca de nuevo el descanso y el bloque siguiente
+  if(typeof F!=='undefined'&&F&&(F.phase==='choose'||F.phase==='again')&&Array.isArray(events)&&(!F.nx||(!F.nx.brk&&!F.nx.nxt))){F.nx=findNext(F);saveF();drawFocus()}
   const ul=$('list');ul.textContent='';const date=ymd(day);
   if(!events&&!err){for(let i=0;i<3;i++){const li=document.createElement('li');li.className='skel';ul.append(li)}return}
   const cal=(events||[]).map(ev=>{const title=String(ev.summary||'(sin título)');const tm=pickTime(ev);
-    return{id:String(ev.id||title+tm.t),title,t:tm.t,ms:tm.ms,all:tm.all,desc:descText(ev.description)}});
+    return{id:String(ev.id||title+tm.t),title,t:tm.t,ms:tm.ms,all:tm.all,desc:descText(ev.description),ev}});
   const tk=(tasks||[]).map(t=>({id:'tk-'+t.id,title:t.title,t:'tarea',ms:-.5,all:true,task:t,desc:t.notes,kindTxt:'tarea · '+t.listTitle}));
   const items=[...fixedFor(day),...tk,...cal].sort((a,b)=>a.ms-b.ms);
   renderPend();
@@ -611,6 +666,104 @@ async function saveAdd(e){
 $('fab').onclick=openAdd;$('addCancel').onclick=()=>{$('sheet').hidden=true};
 $('addTime').addEventListener('input',addMode);$('addForm').addEventListener('submit',saveAdd);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=true});
+
+// ---------- cronómetro de estudio
+// guarda la hora de fin (no un contador), así sigue bien aunque cierres la app o se bloquee el celu
+let F=ls.get('focus'),fTimer=null,wake=null,actx=null;
+const STUDY_OPTS=[25,30,45,50,60];
+const BREAK_TIPS=['Estirate un poco 🙆‍♀️','Tomá agua 💧','Salí un ratito con tus perras 🐕','Mirá algo lejos para descansar la vista 👀','Caminá un poco por la casa 🚶‍♀️'];
+function fmt(ms){const t=Math.max(0,Math.round(ms/1000));return pad(Math.floor(t/60))+':'+pad(t%60)}
+function beep(){
+  try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();
+    [0,.35,.7].forEach(o=>{const g=actx.createGain(),os=actx.createOscillator();os.type='sine';os.frequency.value=o===.7?988:784;
+      g.gain.setValueAtTime(0,actx.currentTime+o);g.gain.linearRampToValueAtTime(.25,actx.currentTime+o+.02);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+o+.3);
+      os.connect(g).connect(actx.destination);os.start(actx.currentTime+o);os.stop(actx.currentTime+o+.32)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
+}
+async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+function saveF(){if(F)ls.set('focus',F);else ls.del('focus')}
+const BREAK_RE=/descans|break|pausa|recreo/i;
+function durMins(ev){const a=ev.start&&ev.start.dateTime,b=ev.end&&ev.end.dateTime;if(!a||!b)return null;const m=Math.round((new Date(b)-new Date(a))/60000);return m>0&&m<=600?m:null}
+function evInfo(ev,date){return{title:String(ev.summary||'(sin título)'),desc:descText(ev.description),date,id:String(ev.id),task:null,mins:durMins(ev),
+  startMs:ev.start&&ev.start.dateTime?new Date(ev.start.dateTime).getTime():null,endMs:ev.end&&ev.end.dateTime?new Date(ev.end.dateTime).getTime():null}}
+// busca en el Calendar el descanso y el bloque que siguen a este evento (hasta 20 min de diferencia)
+function findNext(f){
+  if(!f.endMs||!Array.isArray(events))return{};
+  const evs=events.filter(e=>e.start&&e.start.dateTime&&e.end&&e.end.dateTime).sort((a,b)=>new Date(a.start.dateTime)-new Date(b.start.dateTime));
+  const near=(e,t)=>{const st=new Date(e.start.dateTime).getTime();return st>=t-60000&&st<=t+20*60000};
+  let t=f.endMs,brk=null,nxt=null;
+  const b=evs.find(e=>String(e.id)!==f.id&&BREAK_RE.test(e.summary||'')&&near(e,t));
+  if(b){brk={title:String(b.summary),mins:durMins(b)||5};t=new Date(b.end.dateTime).getTime()}
+  const n=evs.find(e=>String(e.id)!==f.id&&!BREAK_RE.test(e.summary||'')&&near(e,t));
+  if(n)nxt=evInfo(n,f.date);
+  return{brk,nxt};
+}
+function applyMark(f){
+  if(!f||!f.markIt||f.marked)return;f.marked=true;
+  if(f.task){f.task.status='completed';setTaskStatus(f.task,'completed').catch(()=>{})}
+  else{S={...S,marks:{...S.marks,[f.date+'|'+f.id]:{d:f.date,t:String(f.title).slice(0,120),c:catOf(f.title)}}};commit()}
+  render();stats();
+}
+function startFocus(info){
+  try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){} // se habilita el sonido con este toque
+  const fromCal=!!info.mins;const mins=info.mins||ls.get('studyMins')||30;const blocks=F&&F.blocks||0;
+  F={...info,fromCal,phase:'study',mins,total:mins*60000,endAt:Date.now()+mins*60000,left:null,blocks,markIt:true,marked:false,nx:null};saveF();openFocus();
+}
+function setPhase(phase,mins){if(phase==='break'&&!F.nx)F.nx=findNext(F);F.phase=phase;F.mins=mins;F.total=mins*60000;F.endAt=Date.now()+F.total;F.left=null;saveF();drawFocus()}
+function openFocus(){
+  $('focus').hidden=false;document.body.style.overflow='hidden';
+  $('fTitle').textContent=F.title;$('fDescTxt').textContent=F.desc;$('fDesc').hidden=!F.desc;
+  keepAwake(true);clearInterval(fTimer);fTimer=setInterval(tickFocus,250);drawFocus();
+}
+function closeFocus(){clearInterval(fTimer);F=null;saveF();keepAwake(false);$('focus').hidden=true;document.body.style.overflow='';document.title='Mi día'}
+function drawFocus(){
+  const ph=F.phase;$('focus').classList.toggle('brk',ph==='break');
+  $('fPhase').textContent=ph==='study'?'Estudiando · bloque '+(F.blocks+1):ph==='break'?'Descanso':ph==='choose'?'¡Bloque terminado! 🎉':ph==='again'?'Fin del descanso':'¿Cómo te fue?';
+  $('fRun').hidden=!(ph==='study'||ph==='break');$('fChoose').hidden=ph!=='choose';$('fAgain').hidden=ph!=='again';$('fDone').hidden=ph!=='done';
+  $('fPause').textContent=F.left!=null?'Seguir':'Pausar';
+  const m=$('fMins');m.hidden=ph!=='study'||F.fromCal;m.textContent='';
+  for(const v of STUDY_OPTS){const b=document.createElement('button');b.textContent=v+"'";b.setAttribute('aria-pressed',v===F.mins);b.setAttribute('aria-label',v+' minutos');
+    b.onclick=()=>{ls.set('studyMins',v);const used=F.total-(F.left!=null?F.left:F.endAt-Date.now());F.mins=v;F.total=v*60000;
+      if(F.left!=null)F.left=Math.max(0,F.total-used);else F.endAt=Date.now()+Math.max(0,F.total-used);saveF();drawFocus()};m.append(b)}
+  const nx=F.nx||{};
+  $('fMark').hidden=ph!=='choose';$('fMark').setAttribute('aria-pressed',!!F.markIt);$('fMark').textContent=(F.markIt?'✓ ':'')+'Terminé este tema';
+  $('fBrkCal').hidden=!nx.brk;if(nx.brk)$('fBrkCal').textContent=nx.brk.title+' · '+nx.brk.mins+' min';
+  $('fShort').hidden=$('fLong').hidden=!!nx.brk;
+  $('fNext').hidden=!nx.nxt;if(nx.nxt)$('fNext').textContent='Seguir con: '+nx.nxt.title+(nx.nxt.mins?' · '+nx.nxt.mins+' min':'');$('fMore').hidden=!!nx.nxt;
+  $('fHint').textContent=ph==='study'?(F.fromCal?F.mins+' min · según tu Calendar':''):ph==='break'?F.tip:ph==='choose'?(nx.brk?'Según tu Calendar, ahora toca:':'¿Cuánto descanso necesitás?'):ph==='done'?'¿Terminaste el tema?':ph==='again'?(nx.nxt?'Lo que sigue en tu Calendar:':'¿Seguimos?'):'';
+  tickFocus(true);
+}
+function tickFocus(force){
+  if(!F)return;
+  if(F.phase!=='study'&&F.phase!=='break'){$('fTime').textContent='00:00';$('fRing').style.strokeDashoffset=289;return}
+  const left=F.left!=null?F.left:F.endAt-Date.now();
+  $('fTime').textContent=fmt(left);$('fRing').style.strokeDashoffset=289*(1-Math.max(0,left)/F.total);
+  document.title=fmt(left)+' · '+(F.phase==='study'?'Estudiando':'Descanso');
+  if(left<=0&&F.left==null){
+    beep();
+    if(F.phase==='study'){F.blocks++;F.phase='choose';F.nx=findNext(F)}else F.phase='again';
+    saveF();drawFocus();
+  }
+}
+$('fPause').onclick=()=>{if(F.left!=null){F.endAt=Date.now()+F.left;F.left=null}else F.left=F.endAt-Date.now();saveF();drawFocus()};
+$('fStop').onclick=()=>{F.phase='done';F.left=null;saveF();drawFocus()};
+$('fMark').onclick=()=>{F.markIt=!F.markIt;saveF();drawFocus()};
+$('fBrkCal').onclick=()=>{applyMark(F);F.tip=BREAK_TIPS[Math.floor(Math.random()*BREAK_TIPS.length)];setPhase('break',F.nx.brk.mins)};
+$('fNext').onclick=()=>startFocus(F.nx.nxt);
+$('fShort').onclick=()=>{applyMark(F);F.tip=BREAK_TIPS[Math.floor(Math.random()*BREAK_TIPS.length)];setPhase('break',5)};
+$('fLong').onclick=()=>{applyMark(F);F.tip=BREAK_TIPS[Math.floor(Math.random()*BREAK_TIPS.length)];setPhase('break',15)};
+$('fMore').onclick=()=>setPhase('study',ls.get('studyMins')||30);
+$('fEnd1').onclick=()=>{applyMark(F);closeFocus()};
+$('fEnd2').onclick=()=>{if(F.marked||F.markIt===false)closeFocus();else{F.phase='done';saveF();drawFocus()}};
+$('fNo').onclick=closeFocus;
+$('fYes').onclick=async()=>{
+  const f=F;closeFocus();
+  if(f.task){f.task.status='completed';try{await setTaskStatus(f.task,'completed')}catch(e){}}
+  else{S={...S,marks:{...S.marks,[f.date+'|'+f.id]:{d:f.date,t:String(f.title).slice(0,120),c:catOf(f.title)}}};commit()}
+  render();stats();
+};
+document.addEventListener('visibilitychange',()=>{if(F&&document.visibilityState==='visible'){keepAwake(true);tickFocus()}});
+if(F)openFocus(); // si cerraste la app con el cronómetro andando, sigue donde estaba
 
 // ---------- semana
 // seguimientos: cada uno busca palabras en el título de lo que marcaste
@@ -735,7 +888,7 @@ $('tabDay').onclick=()=>setMode('day');$('tabWeek').onclick=()=>setMode('week');
 $('prev').onclick=()=>{if(mode==='week'){wkStart=addDays(wkStart,-7);loadWeek()}else go(addDays(day,-1))};
 $('next').onclick=()=>{if(mode==='week'){wkStart=addDays(wkStart,7);loadWeek()}else go(addDays(day,1))};
 $('goToday').onclick=()=>{if(mode==='week'){wkStart=firstWeek();loadWeek();return}const t=new Date();t.setHours(0,0,0,0);go(t)};
-document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||!$('sheet').hidden)return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||!$('sheet').hidden||!$('focus').hidden)return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
 $('connect').onclick=()=>{ls.del('needAt');login(true)};
 $('logout').onclick=()=>{ls.del('token');ls.del('email');ls.del('known');ls.del('fileId');fileId=null;$('logout').hidden=true;needLogin('Sesión cerrada.')};
 let deferred=null;
