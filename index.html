@@ -275,10 +275,7 @@ backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:15px;lin
       <div class="ftime" id="fTime" aria-live="off">30:00</div></div>
     <p class="fhint" id="fHint"></p>
     <div class="fbtns" id="fRun"><button id="fPause">Pausar</button><button id="fStop">Terminar</button></div>
-    <button class="fmark" id="fMark" aria-pressed="true" hidden>✓ Terminé este tema</button>
-    <div class="fbtns" id="fChoose" hidden><button class="pri" id="fBrkCal" hidden></button><button class="pri" id="fShort">Descanso corto · 5</button><button class="pri" id="fLong">Descanso largo · 15</button><button id="fEnd1">Terminar</button></div>
-    <div class="fbtns" id="fAgain" hidden><button class="pri" id="fNext" hidden></button><button class="pri" id="fMore">Otro bloque</button><button id="fEnd2">Terminar</button></div>
-    <div class="fbtns" id="fDone" hidden><button class="pri" id="fYes">✓ Sí, lo terminé</button><button id="fNo">Todavía no</button></div>
+    <div class="fbtns" id="fDone" hidden><button class="pri" id="fYes">✓ Sí, terminé</button><button id="fNo">No</button></div>
     <div class="fdesc" id="fDesc" hidden><b>Detalle del evento</b><span id="fDescTxt"></span></div>
   </div>
 </section>
@@ -394,8 +391,8 @@ async function pull(){
     if(!id){await push();return}
     const remote=await(await api(`${DRIVE}/${id}?alt=media`)).json();
     if(remote&&remote.marks&&(!ls.get('dirty')||(remote.updated||0)>(S.updated||0))){
-      S={fixed:Array.isArray(remote.fixed)?remote.fixed:DEFAULT_FIXED,marks:remote.marks,dismiss:remote.dismiss||{},trackers:Array.isArray(remote.trackers)?remote.trackers:undefined,updated:remote.updated||0};
-      ls.set('state',S);ls.del('dirty');render();stats();
+      S={fixed:Array.isArray(remote.fixed)?remote.fixed:DEFAULT_FIXED,marks:remote.marks,dismiss:remote.dismiss||{},trackers:Array.isArray(remote.trackers)?remote.trackers:undefined,focus:remote.focus||null,updated:remote.updated||0};
+      ls.set('state',S);ls.del('dirty');render();stats();syncFocus();
     }else if(ls.get('dirty'))push();
   }catch(e){if(e.message==='auth')ensureAuth();else if(String(e.message).includes('404')){fileId=null;ls.del('fileId');push()}}
 }
@@ -561,7 +558,6 @@ function row(date,it){
 }
 function render(){
   // si el cronómetro terminó un bloque antes de que cargara el Calendar, busca de nuevo el descanso y el bloque siguiente
-  if(typeof F!=='undefined'&&F&&(F.phase==='choose'||F.phase==='again')&&Array.isArray(events)&&(!F.nx||(!F.nx.brk&&!F.nx.nxt))){F.nx=findNext(F);saveF();drawFocus()}
   const ul=$('list');ul.textContent='';const date=ymd(day);
   if(!events&&!err){for(let i=0;i<3;i++){const li=document.createElement('li');li.className='skel';ul.append(li)}return}
   const cal=(events||[]).map(ev=>{const title=String(ev.summary||'(sin título)');const tm=pickTime(ev);
@@ -669,7 +665,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=tr
 
 // ---------- cronómetro de estudio
 // guarda la hora de fin (no un contador), así sigue bien aunque cierres la app o se bloquee el celu
-let F=ls.get('focus'),fTimer=null,wake=null,actx=null;
+// el cronómetro vive en el estado sincronizado (S.focus), así sigue igual en la compu y en el celu
+let F=S.focus||ls.get('focus')||null,fTimer=null,wake=null,actx=null;ls.del('focus');
 const STUDY_OPTS=[25,30,45,50,60];
 const BREAK_TIPS=['Estirate un poco 🙆‍♀️','Tomá agua 💧','Salí un ratito con tus perras 🐕','Mirá algo lejos para descansar la vista 👀','Caminá un poco por la casa 🚶‍♀️'];
 function fmt(ms){const t=Math.max(0,Math.round(ms/1000));return pad(Math.floor(t/60))+':'+pad(t%60)}
@@ -681,7 +678,15 @@ function beep(){
   try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
 }
 async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
-function saveF(){if(F)ls.set('focus',F);else ls.del('focus')}
+function saveF(){if(F)F.at=Date.now();S={...S,focus:F?JSON.parse(JSON.stringify(F)):null};commit()}
+// después de bajar el estado de Drive: abre, actualiza o cierra el cronómetro según lo que hizo el otro dispositivo
+function syncFocus(){
+  const R=S.focus||null;
+  if(!R){if(F)closeFocus(true);return}
+  if(!F||R.at!==F.at){F=JSON.parse(JSON.stringify(R));openFocus()}
+}
+// mientras el cronómetro está abierto, revisa cada 20 s si cambió en el otro dispositivo
+setInterval(()=>{if(F&&document.visibilityState==='visible'&&!DEMO&&token())pull()},20000);
 const BREAK_RE=/descans|break|pausa|recreo/i;
 function durMins(ev){const a=ev.start&&ev.start.dateTime,b=ev.end&&ev.end.dateTime;if(!a||!b)return null;const m=Math.round((new Date(b)-new Date(a))/60000);return m>0&&m<=600?m:null}
 function evInfo(ev,date){return{title:String(ev.summary||'(sin título)'),desc:descText(ev.description),date,id:String(ev.id),task:null,mins:durMins(ev),
@@ -715,22 +720,17 @@ function openFocus(){
   $('fTitle').textContent=F.title;$('fDescTxt').textContent=F.desc;$('fDesc').hidden=!F.desc;
   keepAwake(true);clearInterval(fTimer);fTimer=setInterval(tickFocus,250);drawFocus();
 }
-function closeFocus(){clearInterval(fTimer);F=null;saveF();keepAwake(false);$('focus').hidden=true;document.body.style.overflow='';document.title='Mi día'}
+function closeFocus(remote){clearInterval(fTimer);F=null;if(!remote)saveF();keepAwake(false);$('focus').hidden=true;document.body.style.overflow='';document.title='Mi día'}
 function drawFocus(){
   const ph=F.phase;$('focus').classList.toggle('brk',ph==='break');
-  $('fPhase').textContent=ph==='study'?'Estudiando · bloque '+(F.blocks+1):ph==='break'?'Descanso':ph==='choose'?'¡Bloque terminado! 🎉':ph==='again'?'Fin del descanso':'¿Cómo te fue?';
-  $('fRun').hidden=!(ph==='study'||ph==='break');$('fChoose').hidden=ph!=='choose';$('fAgain').hidden=ph!=='again';$('fDone').hidden=ph!=='done';
+  $('fPhase').textContent=ph==='done'?(isBreak(F)?'¡Fin del descanso!':'¡Tiempo!'):isBreak(F)?'Descanso':'Estudiando';
+  $('fRun').hidden=!(ph==='study'||ph==='break');$('fYes').textContent=isBreak(F)?'Listo':'✓ Sí, terminé';$('fNo').hidden=isBreak(F);$('fDone').hidden=ph!=='done';
   $('fPause').textContent=F.left!=null?'Seguir':'Pausar';
   const m=$('fMins');m.hidden=ph!=='study'||F.fromCal;m.textContent='';
   for(const v of STUDY_OPTS){const b=document.createElement('button');b.textContent=v+"'";b.setAttribute('aria-pressed',v===F.mins);b.setAttribute('aria-label',v+' minutos');
     b.onclick=()=>{ls.set('studyMins',v);const used=F.total-(F.left!=null?F.left:F.endAt-Date.now());F.mins=v;F.total=v*60000;
       if(F.left!=null)F.left=Math.max(0,F.total-used);else F.endAt=Date.now()+Math.max(0,F.total-used);saveF();drawFocus()};m.append(b)}
-  const nx=F.nx||{};
-  $('fMark').hidden=ph!=='choose';$('fMark').setAttribute('aria-pressed',!!F.markIt);$('fMark').textContent=(F.markIt?'✓ ':'')+'Terminé este tema';
-  $('fBrkCal').hidden=!nx.brk;if(nx.brk)$('fBrkCal').textContent=nx.brk.title+' · '+nx.brk.mins+' min';
-  $('fShort').hidden=$('fLong').hidden=!!nx.brk;
-  $('fNext').hidden=!nx.nxt;if(nx.nxt)$('fNext').textContent='Seguir con: '+nx.nxt.title+(nx.nxt.mins?' · '+nx.nxt.mins+' min':'');$('fMore').hidden=!!nx.nxt;
-  $('fHint').textContent=ph==='study'?(F.fromCal?F.mins+' min · según tu Calendar':''):ph==='break'?F.tip:ph==='choose'?(nx.brk?'Según tu Calendar, ahora toca:':'¿Cuánto descanso necesitás?'):ph==='done'?'¿Terminaste el tema?':ph==='again'?(nx.nxt?'Lo que sigue en tu Calendar:':'¿Seguimos?'):'';
+  $('fHint').textContent=ph==='study'?(F.fromCal?F.mins+' min · según tu Calendar':''):ph==='done'?(isBreak(F)?'':'¿Terminaste?'):'';
   tickFocus(true);
 }
 function tickFocus(force){
@@ -741,23 +741,17 @@ function tickFocus(force){
   document.title=fmt(left)+' · '+(F.phase==='study'?'Estudiando':'Descanso');
   if(left<=0&&F.left==null){
     beep();
-    if(F.phase==='study'){F.blocks++;F.phase='choose';F.nx=findNext(F)}else F.phase='again';
+    F.phase='done';
     saveF();drawFocus();
   }
 }
 $('fPause').onclick=()=>{if(F.left!=null){F.endAt=Date.now()+F.left;F.left=null}else F.left=F.endAt-Date.now();saveF();drawFocus()};
 $('fStop').onclick=()=>{F.phase='done';F.left=null;saveF();drawFocus()};
-$('fMark').onclick=()=>{F.markIt=!F.markIt;saveF();drawFocus()};
-$('fBrkCal').onclick=()=>{applyMark(F);F.tip=BREAK_TIPS[Math.floor(Math.random()*BREAK_TIPS.length)];setPhase('break',F.nx.brk.mins)};
-$('fNext').onclick=()=>startFocus(F.nx.nxt);
-$('fShort').onclick=()=>{applyMark(F);F.tip=BREAK_TIPS[Math.floor(Math.random()*BREAK_TIPS.length)];setPhase('break',5)};
-$('fLong').onclick=()=>{applyMark(F);F.tip=BREAK_TIPS[Math.floor(Math.random()*BREAK_TIPS.length)];setPhase('break',15)};
-$('fMore').onclick=()=>setPhase('study',ls.get('studyMins')||30);
-$('fEnd1').onclick=()=>{applyMark(F);closeFocus()};
-$('fEnd2').onclick=()=>{if(F.marked||F.markIt===false)closeFocus();else{F.phase='done';saveF();drawFocus()}};
-$('fNo').onclick=closeFocus;
+function isBreak(f){return BREAK_RE.test(f&&f.title||'')}
+$('fNo').onclick=()=>closeFocus();
 $('fYes').onclick=async()=>{
   const f=F;closeFocus();
+  if(!f)return;
   if(f.task){f.task.status='completed';try{await setTaskStatus(f.task,'completed')}catch(e){}}
   else{S={...S,marks:{...S.marks,[f.date+'|'+f.id]:{d:f.date,t:String(f.title).slice(0,120),c:catOf(f.title)}}};commit()}
   render();stats();
